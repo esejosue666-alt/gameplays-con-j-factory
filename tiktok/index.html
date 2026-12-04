@@ -44,18 +44,28 @@ async function refresh(){
   }catch(e){show("No se pudo contactar el backend. Comprueba la URL y el despliegue.");return false}
 }
 $("connect").onclick=()=>{if(!configured){show("Primero configura la URL del Worker siguiendo tiktok-backend/README.md.");return}location.href=WORKER_URL+"/oauth/start"};
-$("send").onclick=async()=>{
-  const f=$("video").files[0];if(!f){show("Selecciona primero un video.");return}
-  if(f.size>50*1024*1024){show("El video supera el límite de 50 MB.");return}
-  if(!await refresh())return;
-  const data=new FormData();data.append("video",f,f.name);
-  $("send").disabled=true;show("Enviando video a TikTok… no cierres esta página.");
+$("send").addEventListener("click",async()=>{
+  const file=$("video").files && $("video").files[0];
+  if(!file){show("Selecciona primero un video.");return}
+  if(file.size>50*1024*1024){show("El video supera el límite de 50 MB.");return}
+  $("send").disabled=true;
+  show("Botón detectado. Comprobando conexión con TikTok…");
   try{
-    const r=await api("/api/upload",{method:"POST",body:data});const d=await r.json();
-    show(d.success?d.message+(d.publish_id?" ID: "+d.publish_id:""):(d.error||"No se pudo enviar el video."));
-  }catch(e){show("Error de conexión durante el envío. Comprueba el estado en TikTok antes de reintentar.")}
-  finally{$("send").disabled=false}
-};
+    const connected=await refresh();
+    if(!connected)return;
+    show("Conexión confirmada. Preparando el video…");
+    const data=new FormData();
+    data.append("video",file,file.name);
+    show("Enviando video a TikTok… no cierres esta página.");
+    const r=await api("/api/upload",{method:"POST",body:data});
+    const d=await r.json();
+    show(d.success?d.message+(d.publish_id?" ID: "+d.publish_id:""):(d.error||"TikTok no aceptó la carga."));
+  }catch(e){
+    show("Error al enviar: "+(e && e.message ? e.message : "no se pudo completar la solicitud.")+" Comprueba TikTok antes de reintentar.");
+  }finally{
+    $("send").disabled=false;
+  }
+});
 $("disconnect").onclick=async()=>{
   if(!configured)return;
   try{const r=await api("/api/disconnect",{method:"POST"});const d=await r.json();show(d.disconnected?"Cuenta desconectada.":"No se pudo desconectar.")}catch(e){show("No se pudo contactar el backend.")}
